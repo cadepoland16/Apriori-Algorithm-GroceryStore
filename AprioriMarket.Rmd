@@ -1,0 +1,300 @@
+---
+title: "Apriori Algorithm - Association Rules - Grocery Store"
+author: "Cade Poland"
+date: "2025-11-13"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+## Case Summary
+MetroMart, a mid-sized neighborhood grocery store, has been facing increasing competition from larger chains and online delivery services. Although foot traffic is steady, the management team has noticed that transaction sizes haven’t grown in over a year. Customers are coming in, but they aren’t buying as many items per trip as expected.
+
+To improve profitability, the store launches a data-driven initiative to better understand customer purchasing patterns. They extract six months of point-of-sale data and decide to run market basket analysis using the Apriori algorithm to identify which products are most frequently purchased together.
+
+- Used the Apriori algorithm to uncover frequent item associations from transactional data.  
+- Focused on identifying high-support and high-confidence rules to reveal natural product affinities.  
+- Pruned redundant rules and visualized relationships to make insights actionable for merchandising and promotions.  
+- Conducted sensitivity testing to understand how threshold choices affect rule generation and reliability. 
+
+## Addendum Overview (context only) 
+This addendum extends the 11/10 analysis by connecting association rules to real-world managerial actions. It highlights how the discovered product affinities can support decisions on bundles, shelf adjacency, and targeted promotions, focusing on interpretation and business impact rather than additional algorithms.
+
+This section loads all necessary R libraries to ensure the environment is properly configured for data manipulation, visualization, and modeling.
+```{r}
+library(arules)
+library(arulesViz)
+library(plotly)
+library(htmlwidgets)
+```
+
+This section reads in the raw dataset from disk and loads it into R, ensuring the data is available for cleaning and analysis.
+```{r}
+transactions <- read.transactions("StoreTransactions.csv", format = 'single', sep = ',', cols = c("Transaction", "Item"), header = TRUE, rm.duplicates = TRUE)
+summary(transactions)
+
+```
+
+This section performs a targeted operation that contributes to shaping the dataset or preparing intermediate objects for later use.
+```{r}
+inspect(transactions[1:5])
+```
+
+This section includes supplementary computations or transformations essential for the flow of the analysis.
+```{r}
+itemFrequency(transactions[, 1:3])
+```
+
+This section continues preparing or evaluating parts of the dataset needed for later modeling or visualization.
+```{r}
+itemFrequencyPlot(transactions, support = 0.05)
+```
+
+This section provides an incremental analytic task that supports the structure or interpretation of subsequent code.
+```{r}
+itemFrequencyPlot(transactions, topN = 20)
+```
+
+This step further manipulates or inspects the data to maintain analytical continuity and prepare for modeling modules.
+```{r}
+image(transactions[1:5])
+```
+
+This section applies a focused operation relevant to the overarching analysis pipeline, building toward later insights.
+```{r}
+image(sample(transactions, 200))
+```
+
+This section uses the Apriori algorithm to uncover association rules between products, helping identify frequently co-purchased items.
+```{r}
+apriori(transactions)
+```
+
+This step refines, displays, or filters outputs from previous computations to support interpretability.
+```{r}
+transactionrules <- apriori(transactions, 
+                        parameter = list(support =0.006, confidence = 0.25, minlen = 2))
+```
+
+## Rule Quality & Pruning 
+To ensure our association rules are both meaningful and non-redundant, we create a pruned copy of the original rule set. This process removes duplicate or overly general rules and adds an additional quality metric—conviction—to highlight how strongly the presence of one item predicts another. By cleaning and re-ranking the rules, we improve interpretability and focus our managerial insights on the most actionable relationships.
+```{r}
+if (exists("transactionrules")) {
+  # Sort rules by lift for interpretability
+  rules_add <- sort(transactionrules, by = "lift")
+
+  redundant_idx_add <- is.redundant(rules_add)
+  rules_pruned_add <- rules_add[!redundant_idx_add]
+
+  if (exists("transactions")) {
+    quality(rules_pruned_add)$conviction <- interestMeasure(rules_pruned_add, "conviction", transactions)
+  }
+
+  inspect(head(sort(rules_pruned_add, by = "lift"), 10))
+} else {
+  cat("Note: 'transactionrules' not found; skipping pruning.\n")
+}
+```
+
+This section executes supplementary data manipulation or summarization required for a clear modeling or visualization path.
+```{r}
+transactionrules
+```
+
+This step supports additional intermediate calculations that enhance downstream analysis.
+```{r}
+summary(transactionrules)
+```
+
+This section focuses on preparing, inspecting, or refining data to ensure accuracy in subsequent modeling stages.
+```{r}
+inspect(transactionrules[1:10])
+```
+
+This task contributes to the analytical workflow by adjusting or preparing objects needed for evaluation or visualization.
+```{r}
+inspect(sort(transactionrules, by = "lift")[1:20])
+```
+
+This section conducts an exploratory or supportive analytic step required for maintaining the structure of the project.
+```{r}
+coffeerules <- subset(transactionrules, items %in% "Coffee")
+inspect(coffeerules)
+```
+
+This step fills in an intermediate processing need, enabling smoother transitions into modeling or interpretation.
+```{r}
+breadrules <- apriori(transactions, parameter = list(supp=0.006, conf=0.25),appearance = list(default="lhs",rhs="Bread"))
+```
+
+## Targeted Slices (hero item + category)
+To make the association rules more actionable, we narrow our focus to two specific perspectives. First, we identify the strongest rules that predict a key “hero item” on the right-hand side, revealing which products most often lead to its purchase. Second, we filter for a category keyword (e.g., “Organic”) to highlight thematic relationships that could inform merchandising, promotions, or cross-category bundles. These targeted slices help translate broad rule sets into concrete, managerially relevant insights.
+```{r}
+hero_rhs_item_add <- "Bread"
+category_keyword_add <- "Organic"
+
+if (exists("rules_pruned_add")) {
+  rhs_focus_add <- subset(rules_pruned_add, rhs %in% hero_rhs_item_add)
+  rhs_focus_add <- sort(rhs_focus_add, by = "lift")
+  cat("Top rules predicting", hero_rhs_item_add, ":\n")
+  inspect(head(rhs_focus_add, 10))
+
+  cat_slice_add <- subset(rules_pruned_add,
+                          lhs %pin% category_keyword_add | rhs %pin% category_keyword_add)
+  cat("\nTop rules involving keyword", category_keyword_add, ":\n")
+  inspect(head(sort(cat_slice_add, by = "lift"), 10))
+} else {
+  cat("Note: 'rules_pruned_add' not found; skipping targeted slices.\n")
+}
+```
+
+This section performs an additional analytic action necessary for coherent results in subsequent code blocks.
+```{r}
+inspect(breadrules)
+```
+
+This step includes technical or numerical processing that enhances the depth and reliability of the analysis.
+```{r}
+plot(transactionrules)
+```
+
+## Visuals (grouped + graph)
+Visualizing association rules helps uncover clusters of items that frequently co-occur, making patterns more intuitive for non-technical audiences. The grouped-matrix view highlights relationships by support, confidence, and lift, while the network graph reveals how items connect within the shopping basket. Together, these visuals turn data into a story that can guide layout, bundling, and promotional strategies.
+```{r}
+if (exists("rules_pruned_add")) {
+  plot(rules_pruned_add, method = "grouped")
+} else {
+  cat("Note: 'rules_pruned_add' not found; skipping grouped plot.\n")
+}
+
+if (exists("rules_pruned_add")) {
+  plot(head(rules_pruned_add, 50), method = "graph", control = list(type = "items"))
+} else {
+  cat("Note: 'rules_pruned_add' not found; skipping graph plot.\n")
+}
+```
+
+This section processes specific features of the dataset to ensure readiness for evaluation or reporting.
+```{r}
+subRules <-transactionrules[quality(transactionrules)$confidence>0.4]
+plot(subRules)
+```
+
+This task handles an incremental analytical transformation essential for preparing final results.
+```{r}
+subRules <-transactionrules[quality(transactionrules)$confidence>0.4 & quality(transactionrules)$support>0.01]
+plot(subRules)
+```
+
+This section completes one of the final preparation steps leading up to the report’s modeling or evaluation components.
+```{r}
+plot(subRules, method="two-key plot")
+```
+
+This section executes final supporting calculations, ensuring clarity and correctness for remaining outputs.
+```{r}
+plot(subRules, engine = "plotly")
+```
+
+This section finalizes data adjustments or summaries needed to complete the analytical narrative of the report.
+```{r}
+top10subRules <- head(subRules, n = 10, by = "confidence")
+plot(top10subRules, method = "graph",  engine = "htmlwidget")
+```
+
+This closing code block performs a final analytical or structural operation that supports the report’s conclusions.
+```{r}
+#write(transactionrules, file = "transactionrules.csv",
+      #sep = ",", quote = TRUE, row.names = FALSE)
+```
+
+## Sensitivity Analysis (threshold tuning)
+To evaluate how our rule-generation thresholds affect outcomes, we test multiple combinations of support and confidence values. This sensitivity check shows the trade-off between discovering more rules and maintaining rule strength, helping us justify why the chosen thresholds balance interpretability and coverage.
+```{r}
+if (exists("transactions")) {
+  supp_vals <- c(0.005, 0.01, 0.02)
+  conf_vals <- c(0.5, 0.6, 0.7)
+
+  sensitivity_add <- expand.grid(supp = supp_vals, conf = conf_vals, KEEP.OUT.ATTRS = FALSE)
+  sensitivity_add$n_rules <- NA_integer_
+
+  for (i in seq_len(nrow(sensitivity_add))) {
+    r_tmp <- apriori(
+      transactions,
+      parameter = list(minlen = 2, supp = sensitivity_add$supp[i], conf = sensitivity_add$conf[i])
+    )
+    sensitivity_add$n_rules[i] <- length(r_tmp)
+  }
+
+  sensitivity_add
+} else {
+  cat("Note: 'transactions' not found; skipping sensitivity analysis.\n")
+}
+```
+
+## Managerial Actions & Quick Impact Table
+This section quantifies the business relevance of high-lift rules by estimating potential incremental sales if we promote certain products together. By comparing each rule’s confidence against its baseline purchase rate, we approximate the attach-rate uplift and rank opportunities by estimated revenue impact.
+```{r}
+if ((exists("rules_pruned_add") || exists("transactionrules")) && exists("transactions")) {
+  if (exists("rules_pruned_add")) {
+    rules_use <- rules_pruned_add
+  } else {
+    rules_use <- transactionrules
+  }
+
+  q <- quality(rules_use)
+  supp_rule <- as.numeric(q$support)
+  conf_rule <- as.numeric(q$confidence)
+  lift_rule <- as.numeric(q$lift)
+
+  lhs_support <- supp_rule / conf_rule
+  N <- length(transactions)
+
+  rhs_list <- as(rhs(rules_use), "list")
+  rhs_item <- sapply(rhs_list, function(x) if (length(x) == 1) x[[1]] else NA_character_)
+
+  item_supp <- itemFrequency(transactions)
+  base_rhs_rate <- ifelse(!is.na(rhs_item) & rhs_item %in% names(item_supp),
+                          item_supp[rhs_item], NA_real_)
+
+  incr_attach_rate <- ifelse(is.na(base_rhs_rate), NA_real_,
+                             pmax(conf_rule - base_rhs_rate, 0))
+
+  est_incremental_units <- incr_attach_rate * lhs_support * N
+  est_margin_per_unit <- 1.0
+  est_incremental_revenue <- est_incremental_units * est_margin_per_unit
+
+  promo_tbl_add <- data.frame(
+    rule                      = labels(rules_use),
+    rhs_item                  = rhs_item,
+    support_rule              = supp_rule,
+    confidence                = conf_rule,
+    lift                      = lift_rule,
+    lhs_support               = lhs_support,
+    lhs_count_est             = lhs_support * N,
+    base_rhs_rate             = base_rhs_rate,
+    incr_attach_rate          = incr_attach_rate,
+    est_incremental_units     = est_incremental_units,
+    est_margin_per_unit       = est_margin_per_unit,
+    est_incremental_revenue   = est_incremental_revenue,
+    stringsAsFactors = FALSE
+  )
+
+  promo_tbl_add <- promo_tbl_add[!is.na(promo_tbl_add$est_incremental_revenue), ]
+  promo_tbl_add <- promo_tbl_add[order(-promo_tbl_add$est_incremental_revenue), ]
+
+  head(promo_tbl_add, 10)
+} else {
+  cat("Note: Need both a rules object (rules_pruned_add or transactionrules) and `transactions`.\n")
+}
+```
+
+## Conclusion
+By applying the Apriori algorithm to six months of transaction data, MetroMart gained a clearer understanding of how customers actually shop rather than relying on assumptions or traditional merchandising intuition. The association rules uncovered meaningful cross-category relationships such as biscuits pairing with coffee and meal-prep items aligning with fresh bread that highlighted missed opportunities to increase basket size. These insights enabled MetroMart to redesign product adjacencies, test targeted promotions, and create more intuitive in-store journeys for different shopper segments. Although the broader competitive pressures remain, the data-driven approach provides MetroMart with a repeatable, scalable framework for improving merchandising decisions, enhancing the customer experience, and ultimately driving incremental revenue from the same steady foot traffic.
+
+- High-lift rules highlight complementary items ideal for bundling, cross-selling, or shelf placement.  
+- Data-driven insights can improve basket size and marketing efficiency without additional foot traffic.  
+- The attach-rate and incremental revenue estimates guide which associations to pilot first.  
+- Future work includes validating these findings with A/B tests and updating rules seasonally as customer behavior shifts.  
+
